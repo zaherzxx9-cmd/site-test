@@ -3,7 +3,7 @@ var MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يو
 var DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 var THEMES=[['n1','رمل وطين',['#f3ebdf','#b5532d','#4f7a3a']],['n2','طين الدرعية',['#d9b994','#8b4a2b','#f6ead8']],['n3','سدو ليلي',['#160d0b','#d8342a','#efe2c6']],['n4','العُلا',['#f7d9b5','#eeb184','#b8481b']],['n5','قهوة وهيل',['#24170f','#c8a45c','#a7c080']],['n6','أخضر ملكي',['#f6f3ea','#00563b','#c8a45c']]];
 var SPLITS=[['أثلاث',33.34,33.33,33.33],['50 / 30 / 20',50,30,20],['40 / 40 / 20',40,40,20]];
-var KEY='suwaa-demo',D=null,DEMO=false,V='home',SV=0,CM=0,CS=null,MODE='month',YR=null,COL=-1,OB=null;
+var KEY='suwaa-demo',BAD=null,D=null,DEMO=false,V='home',SV=0,CM=0,CS=null,MODE='month',YR=null,COL=-1,OB=null;
 
 /* ---------- أدوات ---------- */
 function $(id){return document.getElementById(id)}
@@ -27,7 +27,7 @@ function toast(m){var t=$('toast');t.textContent=m;t.classList.add('on');clearTi
 
 /* ---------- الحفظ داخل الجهاز ---------- */
 function load(){var r=null;try{r=localStorage.getItem(KEY)}catch(e){}
-  if(r){try{var x=JSON.parse(r);if(E.valid(x)){D=x;return}}catch(e){}try{localStorage.setItem(KEY+'-bad',r)}catch(e){}}
+  if(r){try{var x=JSON.parse(r);if(E.valid(x)){D=x;return}}catch(e){}BAD=r;try{localStorage.setItem(KEY+'-bad',r)}catch(e){}}
   D=E.blank()}
 function commit(n,msg){if(!E.valid(n))throw new Error('راجع القيم، تعذّر اعتماد البيانات بأمان');if(!DEMO){try{localStorage.setItem(KEY,JSON.stringify(n))}catch(e){throw new Error('ما قدرت أحفظ، الجوال ممتلي')}}D=n;close_();render();if(msg)toast(msg)}
 
@@ -39,6 +39,7 @@ function money(id,l,v,ph){return inp(id,l,v===0||v==null?'':v,ph||'0','inputmode
 function amtIn(id,l,v){return '<label class="f" for="'+id+'">'+l+'</label><input id="'+id+'" class="amt" inputmode="decimal" autocomplete="off" placeholder="0" value="'+(v||'')+'">'}
 function ttl(t,s){return '<div class="h st">'+t+'</div>'+(s?'<div class="note ce">'+s+'</div>':'')}
 function sheet(h){$('toast').classList.remove('on');var s=$('sheet');s.innerHTML='<div class="grab"></div>'+h;s.scrollTop=0;s.classList.add('on');$('dim').classList.add('on')}
+function keys(r){[].forEach.call(r.querySelectorAll('[data-a]:not(button):not(input)'),function(e){e.tabIndex=0;e.setAttribute('role','button')})}
 var pendingOut=null;
 function close_(){pendingOut=null;$('sheet').classList.remove('on');$('dim').classList.remove('on')}
 function stat(l,n,c,s){return '<div class="card"><div class="mut">'+l+'</div><div class="n h '+(c||'')+'">'+n+'</div>'+(s?'<div class="note">'+s+'</div>':'')+'</div>'}
@@ -72,13 +73,14 @@ function riskH(more){var r=E.risk(D,more),t=['🟢 مرتاح','🟡 انتبه'
 
 /* ---------- التنبيهات اللي لازم يسويها ---------- */
 function todo(){var o=E.openCycles(D,now());
-  if(o.missed)return '<div class="card warn"><div class="h s18">👋 طوّلت علينا!</div><div class="note">فيه '+(o.missed+1)+' شهور ما انسجلت. اكتب كم معك الحين وأنا أرتّب الباقي.</div>'+btn('رتّب أوراقي','arrange')+'</div>';
+  if(o.missed)return '<div class="card warn"><div class="h s18">👋 طوّلت علينا!</div><div class="note">فيه '+monthsText(o.missed+1)+' ما انسجلت. اكتب كم معك الحين وأنا أرتّب الباقي.</div>'+btn('رتّب أوراقي','arrange')+'</div>';
   if(!o.open)return '<div class="card warn"><div class="h s18">💰 بانتظار راتبك</div><div class="note">شهر '+MONTHS[o.last%12]+' مقفل. أول ما ينزل الراتب سجّله ونبدأ الجديد.</div>'+btn('نزل راتبي ✓','salary')+'</div>';
   if(o.needSalary)return '<div class="card warn"><div class="h s18">💰 نزل راتبك؟</div><div class="note">نقفل شهر '+MONTHS[o.last%12]+' ونبدأ الجديد. وإذا تأخر خذ راحتك، الشهر يبقى مفتوح.</div>'+btn('نزل راتبي ✓','closeM:'+o.needClose)+'</div>';
   return ''}
 function early(){var o=E.openCycles(D,now());return o.early&&o.open&&E.days(o.cur.start,now())>0?'<button class="lnk" data-a="closeM:'+E.keyOf(o.last)+'">نزل راتبي بدري؟</button>':''}
 
 /* ---------- الرئيسية ---------- */
+function monthsText(n){return n===1?'شهر واحد':n===2?'شهرين':n+(n%100>=3&&n%100<=10?' شهور':' شهر')}
 function daysText(n){return n===1?'يوم واحد':n===2?'يومين':n+(n>=3&&n<=10?' أيام':' يومًا')}
 function vHome(){
   var t=now(),o=E.openCycles(D,t),c=o.cur,p=E.pools(D),m=E.month(D,c.key),w=E.waiting(D),left=Math.max(0,E.days(t,c.end)),it=E.items(D,c.key),done=it.filter(function(x){return x.paid}).length;
@@ -120,7 +122,7 @@ function vBills(){
   if(it.length)h+=billsCard(it,!o.open);
   h+='<div class="card"><div class="flex"><div class="h s18">الثابت كل شهر</div><button class="btn sm" data-a="eFixed:">+ أضف</button></div>'+(D.fixed.length?D.fixed.map(function(f){return '<div class="line tap" data-a="eFixed:'+f.id+'"><span>'+esc(f.name)+(f.day?' <span class="note">يوم '+f.day+'</span>':'')+'</span><b>'+f0(f.amount)+'</b></div>'}).join(''):'<div class="empty">مثل النت والإيجار والنادي</div>')+'</div>';
   var df=E.debtFree(D,t);
-  h+='<div class="card"><div class="flex"><div class="h s18">الديون</div><button class="btn sm" data-a="eDebt:">+ أضف</button></div>'+(D.debts.length?D.debts.map(function(d){var r=E.debtRem(D,d),pc=d.total?Math.min(100,(d.total-r)/d.total*100):100;return '<div class="tap pd" data-a="eDebt:'+d.id+'"><div class="flex"><b>'+esc(d.name)+'</b><span class="h '+(r?'rd':'gr')+'">'+(r?'باقي '+f0(r):'خالص ✓')+'</span></div><div class="bar"><i style="width:'+pc+'%"></i></div>'+(r?'<div class="note">'+(d.monthly?'قسط '+f0(d.monthly)+'، باقي '+Math.ceil(r/d.monthly)+' شهر':'بدون قسط شهري')+'</div>':'')+'</div>'}).join(''):'<div class="empty">ما عليك ديون 🎉</div>')+(df?'<div class="note">'+(df==='never'?'فيه دين بدون قسط، حط له قسط عشان أحسب متى يخلص':'تخلص ديونك: <b class="gr">'+mName(df)+'</b>')+'</div>':'')+'</div>';
+  h+='<div class="card"><div class="flex"><div class="h s18">الديون</div><button class="btn sm" data-a="eDebt:">+ أضف</button></div>'+(D.debts.length?D.debts.map(function(d){var r=E.debtRem(D,d),pc=d.total?Math.min(100,(d.total-r)/d.total*100):100;return '<div class="tap pd" data-a="eDebt:'+d.id+'"><div class="flex"><b>'+esc(d.name)+'</b><span class="h '+(r?'rd':'gr')+'">'+(r?'باقي '+f0(r):'خالص ✓')+'</span></div><div class="bar"><i style="width:'+pc+'%"></i></div>'+(r?'<div class="note">'+(d.monthly?'قسط '+f0(d.monthly)+'، باقي '+monthsText(Math.ceil(E.r2(r/d.monthly))):'بدون قسط شهري')+'</div>':'')+'</div>'}).join(''):'<div class="empty">ما عليك ديون 🎉</div>')+(df?'<div class="note">'+(df==='never'?'فيه دين بدون قسط، حط له قسط عشان أحسب متى يخلص':'تخلص ديونك: <b class="gr">'+mName(df)+'</b>')+'</div>':'')+'</div>';
   return h}
 
 /* ---------- التقويم ---------- */
@@ -179,7 +181,7 @@ function paintCol(i){COL=COL===i?-1:i;var t=document.querySelector('.ytab');if(t
 
 /* ---------- المزيد وصفحاته ---------- */
 function vMore(){var l=[['go:owed','🤝','فلوسي عند الناس',f0(E.waiting(D))],['go:rank','🏅','لقبك',E.rank(D).name],['go:goals','🎯','أهدافي',D.goals.filter(function(g){return !g.done}).length||''],['arrange','🗂️','رتّب أوراقي',''],['go:set','⚙️','الإعدادات',''],['go:backup','💾','نسخة احتياطية',''],['go:help','💡','كيف يشتغل؟',''],['go:priv','🔒','الخصوصية','']];
-  return head('المزيد')+'<div class="card">'+l.map(function(x){return '<div class="line tap big1" data-a="'+x[0]+'"><span class="row"><span class="s22">'+x[1]+'</span><span>'+x[2]+'</span></span><span class="mut">'+x[3]+' ‹</span></div>'}).join('')+'</div>'+(DEMO?btn('ابدأ التجربة من جديد','demoOff'):'')+'<div class="note ce">صواع، إصدار 3.0</div>'}
+  return head('المزيد')+'<div class="card">'+l.map(function(x){return '<div class="line tap big1" data-a="'+x[0]+'"><span class="row"><span class="s22">'+x[1]+'</span><span>'+x[2]+'</span></span><span class="mut">'+x[3]+' ‹</span></div>'}).join('')+'</div>'+(DEMO?btn('ابدأ التجربة من جديد','demoOff'):'')+'<div class="note ce">صواع، إصدار 3.2</div>'}
 function back(t){return '<div class="top"><div class="t h">'+t+'</div><button class="gear" data-a="go:more" aria-label="رجوع">‹</button></div>'}
 function vOwed(){var a=D.owed,op=a.filter(function(o){return E.r2(o.amount-o.received)>0}),dn=a.filter(function(o){return E.r2(o.amount-o.received)<=0});
   return back('فلوسي عند الناس')+'<div class="card hero ce"><div class="mut">تنتظر</div><div class="big h">'+f0(E.waiting(D))+cur()+'</div><div class="mut">اللي يرجع يدخل الادخار على طول</div></div>'+(op.length?'<div class="card">'+op.map(function(o){return '<div class="line"><span class="tap" data-a="eOwed:'+o.id+'"><b>'+esc(o.name)+'</b><br><span class="note">'+esc(o.reason||'')+(o.received?' · رجّع '+f0(o.received)+' من '+f0(o.amount):'')+'</span></span><span class="row"><b>'+f0(o.amount-o.received)+'</b><button class="btn sm" data-a="repay:'+o.id+'">رجّع؟</button></span></div>'}).join('')+'</div>':'<div class="empty">ما تطلب أحد شي</div>')+btn('+ أطلب أحد فلوس','eOwed:')+(dn.length?'<div class="sec">رجّعوها كلها</div><div class="card">'+dn.map(function(o){return '<div class="line"><span>'+esc(o.name)+'</span><span class="gr">'+f0(o.amount)+' ✓</span></div>'}).join('')+'</div>':'')}
@@ -202,7 +204,7 @@ function vPriv(){return back('الخصوصية')+'<div class="card note big2"><b
 
 /* ---------- البداية ---------- */
 function vStart(){var s=OB.s,d=OB.d,n=['','راتبك','كيف نقسمه؟','الثابت كل شهر','ديونك','ادخارك'],h='';
-  if(s===0)return '<div class="hi"><img src="icon-192.png" alt="" width="104" height="104"><div class="nme">صواع</div><div class="card wrd"><div class="mut">وش يعني صواع؟</div><b>مكيال الملك</b><div>في قصة يوسف عليه السلام.<br>خزّن من الرخاء، ترتاح وقت الشدة.</div></div><div class="mut s16">نقسم لك راتبك، ونكبّر ادخارك بهدوء.<br>🔒 أرقامك في جوالك بس، وبدون ربط بالبنك.</div>'+btn('ابدأ','ob:1')+btn('جرّب بأرقام وهمية','demo','ghost')+'<button class="lnk" data-a="imp">عندي نسخة محفوظة</button><input type="file" id="file" accept=".json,application/json" hidden></div>';
+  if(s===0)return (BAD?'<div class="card warn"><div class="h s18">بياناتك القديمة ما انفتحت</div><div class="note">الملف فيه خلل، وما حذفناه. احفظه عندك قبل ما تبدأ من جديد.</div>'+btn('احفظ الملف القديم','badExp','ghost')+'</div>':'')+'<div class="hi"><img src="icon-192.png" alt="" width="104" height="104"><div class="nme">صواع</div><div class="card wrd"><div class="mut">وش يعني صواع؟</div><b>مكيال الملك</b><div>في قصة يوسف عليه السلام.<br>خزّن من الرخاء، ترتاح وقت الشدة.</div></div><div class="mut s16">نقسم لك راتبك، ونكبّر ادخارك بهدوء.<br>🔒 أرقامك في جوالك بس، وبدون ربط بالبنك.</div>'+btn('ابدأ','ob:1')+btn('جرّب بأرقام وهمية','demo','ghost')+'<button class="lnk" data-a="imp">عندي نسخة محفوظة</button><input type="file" id="file" accept=".json,application/json" hidden></div>';
   h+='<div class="prog">'+[1,2,3,4,5].map(function(i){return '<i class="'+(i<=s?'on':'')+'"></i>'}).join('')+'</div>'+head(n[s],s+' من 5');
   if(s===1)h+='<div class="card">'+inp('s_n','وش اسمك؟ (اختياري)',d.name,'','maxlength="30"')+amtIn('s_s','راتبك الشهري',d.salary)+inp('s_p','ينزل يوم كم؟',d.payday,'27','inputmode="numeric"')+shiftH(d.shift)+'</div>';
   if(s===2)h+='<div class="card">'+splitH(d.split,d.salary)+'</div>';
@@ -294,6 +296,7 @@ var A={
  exp:function(){var n='suwaa-'+E.ymd(now())+'.json',b=new Blob([JSON.stringify(D)],{type:'application/json'}),f=window.File?new File([b],n,{type:'application/json'}):null;
    if(f&&navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({files:[f]}).catch(function(){});
    var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},5000)},
+ badExp:function(){var b=new Blob([BAD],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='suwaa-old.json';a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},5000)},
  imp:function(){$('file').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var x=JSON.parse(r.result);if(!E.valid(x)||!x.start||!x.tx.some(t=>t.type==='salary'))throw 0;E.project(x,now(),2);OBC=x;ask('ترجّع هالنسخة؟','فيها ادخار '+f0(E.pools(x).total)+'. وبتحل مكان الموجود الحين.','رجّعها','impOk')}catch(e){toast('هالملف مو نسخة من صواع')}};r.readAsText(f);this.value=''};$('file').click()},
  impOk:function(){
    if(!E.valid(OBC))throw new Error('النسخة غير سليمة');
@@ -326,6 +329,8 @@ function render(){
   var on=TABS.some(function(t){return t[0]===V})?V:'more';$('tab').hidden=false;
   $('tab').innerHTML=TABS.map(function(t){return '<button class="'+(on===t[0]?'on':'')+'" data-a="go:'+t[0]+'"><span class="ic">'+t[1]+'</span>'+t[2]+'</button>'}).join('');
   $('app').innerHTML='<div class="view">'+(DEMO?'<div class="demo">تجربة بأرقام وهمية، وما ينحفظ شي <button class="lnk" data-a="demoOff">من جديد</button></div>':'')+VIEWS[V]()+'</div>';
+  /* لون شريط الجوال مع الشكل، والسطور تنفتح من لوحة المفاتيح وقارئ الشاشة */
+  var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=getComputedStyle(document.body).backgroundColor;keys($('app'));
   var y=document.querySelector('.yb.on');if(y)y.scrollIntoView({block:'nearest',inline:'center'})}
 
 /* ---------- اللمس ---------- */
@@ -337,7 +342,7 @@ document.addEventListener('pointerdown',function(e){LPD=false;var th=e.target.cl
 document.addEventListener('pointermove',function(e){if(LP&&Math.abs(e.clientX-LP.x)+Math.abs(e.clientY-LP.y)>10){clearTimeout(LP.t);LP=null}});
 ['pointerup','pointercancel'].forEach(function(n){document.addEventListener(n,function(){if(LP){clearTimeout(LP.t);LP=null}})});
 document.addEventListener('contextmenu',function(e){if(e.target.closest('th[data-c]'))e.preventDefault()});
-document.addEventListener('keydown',function(e){if(e.key==='Escape')close_()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')close_();else if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button][data-a]')){e.preventDefault();e.target.click()}});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&D&&D.start&&!$('sheet').classList.contains('on'))render()});
 
 /* ---------- أرقام وهمية للتجربة ---------- */

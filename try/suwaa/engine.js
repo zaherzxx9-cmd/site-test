@@ -65,15 +65,15 @@ var E=(function(){
   function pools(D){
     var a=D.anchor||{month:0,prior:0,n:0,date:'',key:'',auto:0};
     var p={month:N(a.month),prior:N(a.prior),short:0,eat:{}};
-    function take(x,from,key){x=r2(x);if(x<=0)return;
+    function take(x,from,key,due){x=r2(x);if(x<=0)return;
       (from==='total'?['prior','month']:['month','prior']).forEach(function(k){var t=Math.min(p[k],x);p[k]=r2(p[k]-t);x=r2(x-t)});
-      if(x>0){p.short=r2(p.short+x);if(key)p.eat[key]=r2(N(p.eat[key])+x)}}
+      if(x>0){p.short=r2(p.short+x);var c=key?x:Math.min(x,Math.max(0,r2(auto(D,due)-N(p.eat[due]))));if(c>0){key=key||due;p.eat[key]=r2(N(p.eat[key])+c)}}}
     if(a.key)take(Math.max(0,auto(D,a.key)-N(a.auto)),'month',a.key);
     D.tx.slice().sort(function(x,y){return x.n-y.n}).forEach(function(t){
       if(t.n<=a.n||t.date<a.date)return;
       if(t.type==='salary'){p.prior=r2(p.prior+p.month);p.month=r2(t.sv);take(auto(D,t.key),'month',t.key)}
       else if(t.type==='in'){var k=isBonus(t)?'month':'prior';p[k]=r2(p[k]+N(t.amount))}
-      else if(t.type==='out')take(t.amount,t.from)});
+      else if(t.type==='out')take(t.amount,t.from,'',t.key)});
     p.total=r2(p.month+p.prior);return p}
 
   /* ---------- درجة الالتزام ---------- */
@@ -127,7 +127,7 @@ var E=(function(){
   function fail(m){throw new Error(m)}
   function pos(x,m){if(!money(x))fail("تحقق من المبلغ والمنزلتين العشريتين");x=r2(x);if(!(x>0))fail(m||'اكتب المبلغ');return x}
   function today_(t){return ymd(pd(t))}
-  function dateOf(today,o){var d=o.date||today_(today);if(d>today_(today))fail('هالتاريخ ما جا للحين');return d}
+  function dateOf(today,o,D){var d=o.date||today_(today);if(d>today_(today))fail('هالتاريخ ما جا للحين');if(o.date&&D&&D.anchor&&d<D.anchor.date&&!closeOf(D,cycleAt(D,d).key))fail('هالتاريخ قبل آخر ترتيب لأوراقك، ورصيدك محسوب من بعده. اختر '+D.anchor.date.split('-').reverse().join('/')+' أو بعده');return d}
   function closedGuard(D,date){if(closeOf(D,cycleAt(D,date).key))fail('هالشهر مقفل')}
 
   function setAnchor(D,today,m,prior){var c=cycleNow(D,today);D.anchor={month:r2(m),prior:r2(prior),date:today_(today),key:c.key,auto:auto(D,c.key),n:++D.seq}}
@@ -147,17 +147,18 @@ var E=(function(){
     push(D,{type:'salary',date:d,key:key,amount:amount,me:s.me,ob:s.ob,sv:s.sv,extra:x});
     if(x>0)push(D,{type:'in',src:'bonus',sal:true,date:d,key:key,amount:x,note:'زيادة عن الراتب'});return D}
 
-  function withdraw(D,today,o){D=cp(D);var a=pos(o.amount),date=dateOf(today,o),key=cycleAt(D,date).key;
+  function withdraw(D,today,o){D=cp(D);var a=pos(o.amount),date=dateOf(today,o,D),key=cycleAt(D,date).key;
     if(closeOf(D,key)){ /* شهر مقفل: نوضّح سبب سحب غير مسجّل، والرصيد ما يتغير */
       var u=D.tx.filter(function(t){return t.type==='out'&&t.why==='unrec'&&t.key===key})[0];
-      if(!u||N(u.amount)+0.005<a)fail('هالشهر مقفل وما فيه سحب غير مسجّل بهالمبلغ');
+      if(!u)fail('هالشهر مقفل. سجّل راتبك الجديد أول');if(N(u.amount)+0.005<a)fail('السحب غير المسجّل بهالشهر '+fmt(u.amount)+' بس');
+      if(D.anchor&&u.n>D.anchor.n&&date<D.anchor.date)fail('هالتاريخ قبل بدايتك، اختر '+D.anchor.date.split('-').reverse().join('/')+' أو بعده');
       u.amount=r2(u.amount-a);D.tx.push({id:rid(),n:u.n,type:'out',date:date,key:key,amount:a,from:u.from,note:o.note||'سحب',why:''});
       if(u.amount<=0)D.tx=D.tx.filter(function(t){return t!==u});
       return D}
     var total=pools(D).total;
     if(!(D.anchor&&date<D.anchor.date)&&a>total+0.005)fail('كل ادخارك '+fmt(total));
     push(D,{type:'out',date:date,amount:a,from:o.from==='total'?'total':'month',note:o.note||'',why:o.why||''});return D}
-  function deposit(D,today,o){D=cp(D);var date=dateOf(today,o);closedGuard(D,date);
+  function deposit(D,today,o){D=cp(D);var date=dateOf(today,o,D);closedGuard(D,date);
     push(D,{type:'in',date:date,amount:pos(o.amount),src:o.src||'extra',note:o.note||''});if(!money(pools(D).total))fail('الرصيد يتجاوز الحد الآمن');return D}
   function payBill(D,today,id,amount){D=cp(D);var f=find(D.fixed,id),k=cycleAt(D,today).key;closedGuard(D,today);
     if(D.tx.some(function(t){return t.type==='bill'&&t.ref===id&&t.key===k}))fail('مسدد هالشهر');
@@ -172,7 +173,9 @@ var E=(function(){
     if(closeOf(D,t.key))fail('هالشهر مقفل');if(t.type==='salary'||t.sal)fail('الراتب ما ينحذف');
     if(D.anchor&&t.n<=D.anchor.n)fail('هالحركة قبل آخر ترتيب لأوراقك');
     if(t.src==='owed'){var o=find(D.owed,t.ref);if(o)o.received=Math.max(0,r2(N(o.received)-N(t.amount)))}
-    D.tx=D.tx.filter(function(x){return x.id!==id});return D}
+    var gap=lost(D);D.tx=D.tx.filter(function(x){return x.id!==id});if(lost(D)>gap+0.005)fail('سحبت من هالمبلغ. احذف السحب أول');return D}
+  /* فلوس انسحبت وما لها رصيد، غير اللي أكلته الالتزامات من المصروف */
+  function lost(D){var p=pools(D),e=0;Object.keys(p.eat).forEach(function(k){e+=p.eat[k]});return r2(p.short-e)}
 
   /* ---------- إقفال الشهر ---------- */
   /* v = {savings: فاضي = نعتمد حسابنا، me, other, payAll: سدد الباقي ونسي يعلّم} */
