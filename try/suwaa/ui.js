@@ -357,3 +357,5 @@ function demoData(){var t=now(),d=E.blank();d.name='سارة';d.salary=9000;d.pa
   var p0=E.payday(d,c.i);d=E.payBill(d,p0,'f0',250);d=E.payDebt(d,p0,'d0',2400);if(E.days(p0,t)>=3)d=E.withdraw(d,E.addDays(p0,3),{amount:350,note:'هدية'});return d}
 
 DEMO=true;D=demoData();render();
+
+addEventListener('unhandledrejection',function(e){var r=e.reason;if(r&&/^(InvalidState|Abort|Timeout)Error$/.test(r.name)&&/transition/i.test(r.message))e.preventDefault()});

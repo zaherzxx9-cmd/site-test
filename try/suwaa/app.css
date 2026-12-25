@@ -177,3 +177,6 @@ body.n7 .hero{background:linear-gradient(135deg,#33281a,#17110a 60%,#3a2d17);bor
 .hi{padding-top:5vh}.nme{font:700 52px/1.4 'IBM Plex Sans Arabic',sans-serif}.hi .wrd{margin:14px 0 18px;padding:20px 16px;font-size:18px;line-height:1.8}.wrd b{display:block;font-size:30px;line-height:1.6;font-family:'IBM Plex Sans Arabic',sans-serif}.hi .s16{margin-bottom:18px;line-height:1.9}
 
 input::placeholder{color:var(--mu);opacity:1}
+
+/* a closed sheet is really gone: no taps, no keyboard */
+.sheet:not(.on){visibility:hidden;pointer-events:none;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s}.sheet.on{visibility:visible}
